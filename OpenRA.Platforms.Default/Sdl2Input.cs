@@ -215,7 +215,7 @@ namespace OpenRA.Platforms.Default
 					case SDL.SDL_EventType.SDL_KEYDOWN:
 					case SDL.SDL_EventType.SDL_KEYUP:
 					{
-						var keyCode = (Keycode)e.key.keysym.sym;
+						var keyCode = KeycodeMapping.FromSdl((int)e.key.keysym.sym, (int)e.key.keysym.scancode);
 						var type = e.type == SDL.SDL_EventType.SDL_KEYDOWN ?
 							KeyInputEvent.Down : KeyInputEvent.Up;
 
