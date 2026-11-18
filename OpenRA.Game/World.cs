@@ -342,6 +342,15 @@ namespace OpenRA
 
 		public void Add(Actor a)
 		{
+			// Adding an actor that is already in the world (or disposed) would run INotifyAddedToWorld twice and
+			// corrupt per-actor world state (e.g. "Attempting to add duplicate shroud source"). Every client
+			// takes the same branch, so ignoring it stays in sync; log it so the call site can be found.
+			if (a.IsInWorld || a.Disposed)
+			{
+				Log.Write("debug", $"World.Add ignored for {a} (IsInWorld: {a.IsInWorld}, Disposed: {a.Disposed}) at tick {WorldTick}:\n{Environment.StackTrace}");
+				return;
+			}
+
 			a.IsInWorld = true;
 			actors.Add(a.ActorID, a);
 			ActorAdded(a);

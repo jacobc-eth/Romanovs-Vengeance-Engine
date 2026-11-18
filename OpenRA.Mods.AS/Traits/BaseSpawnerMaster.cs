@@ -228,7 +228,9 @@ namespace OpenRA.Mods.AS.Traits
 
 			self.World.AddFrameEndTask(w =>
 			{
-				if (self.IsDead)
+				// Adding an actor that is already in the world corrupts per-actor world state
+				// ("Attempting to add duplicate shroud source"), and a disposed one can't be added.
+				if (self.IsDead || slave.IsInWorld || slave.Disposed)
 					return;
 
 				var spawnOffset = exit == null ? WVec.Zero : exit.Info.SpawnOffset;
