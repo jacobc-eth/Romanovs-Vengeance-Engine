@@ -49,6 +49,10 @@ namespace OpenRA.Mods.AS.Traits
 		[Desc("Player stances that capturers should attempt to target.")]
 		public readonly PlayerRelationship CapturableRelationships = PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 
+		[Desc("Priority targets owned by players with these relationships are considered even when not visible, " +
+			"e.g. Neutral for tech buildings, which are static map features. Only applies if CheckCaptureTargetsForVisibility is set.")]
+		public readonly PlayerRelationship PriorityTargetsAlwaysKnownRelationships = PlayerRelationship.None;
+
 		public override object Create(ActorInitializer init) { return new CaptureManagerBotASModule(init.Self, this); }
 	}
 
@@ -153,7 +157,8 @@ namespace OpenRA.Mods.AS.Traits
 					&& Info.PriorityCapturableActorTypes.Contains(a.Info.Name.ToLowerInvariant()));
 
 				if (Info.CheckCaptureTargetsForVisibility)
-					priorityTargets = priorityTargets.Where(a => a.CanBeViewedByPlayer(player));
+					priorityTargets = priorityTargets.Where(a => a.CanBeViewedByPlayer(player)
+						|| Info.PriorityTargetsAlwaysKnownRelationships.HasRelationship(player.RelationshipWith(a.Owner)));
 
 				if (priorityTargets.Any())
 				{
