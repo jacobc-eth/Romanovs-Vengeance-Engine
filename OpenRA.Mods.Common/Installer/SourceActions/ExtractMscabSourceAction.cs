@@ -27,9 +27,13 @@ namespace OpenRA.Mods.Common.Installer
 				? Platform.ResolvePath(actionYaml.Value)
 				: FS.ResolveCaseInsensitivePath(Path.Combine(path, actionYaml.Value));
 
+			// Multi-volume sets (e.g. Game1.cab..Game6.cab) name the next cabinet; it lives next to this one.
+			var cabinetDirectory = Path.GetDirectoryName(sourcePath);
+			Stream OpenNextCabinet(string name) => File.OpenRead(FS.ResolveCaseInsensitivePath(Path.Combine(cabinetDirectory, name)));
+
 			using (var source = File.OpenRead(sourcePath))
+			using (var reader = new MSCabCompression(source, OpenNextCabinet))
 			{
-				var reader = new MSCabCompression(source);
 				foreach (var node in actionYaml.Nodes)
 				{
 					var targetPath = Platform.ResolvePath(node.Key);
