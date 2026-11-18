@@ -226,9 +226,17 @@ namespace OpenRA.Mods.Common.Traits
 		// Sets only the location (Location)
 		void SetLocation(Actor self, CPos cell)
 		{
-			self.World.ActorMap.RemoveInfluence(self, this);
+			// Only touch the actor map while in the world (as Mobile does): AddedToWorld/RemovedFromWorld
+			// manage influence otherwise. Crates created outside the world for DeliveryAircraft used to
+			// register at their default cell; if the plane died before the drop, the disposed crate stayed
+			// in the actor map and the next crate's CellUpdated crashed the HierarchicalPathFinder.
+			if (self.IsInWorld)
+				self.World.ActorMap.RemoveInfluence(self, this);
+
 			Location = cell;
-			self.World.ActorMap.AddInfluence(self, this);
+
+			if (self.IsInWorld)
+				self.World.ActorMap.AddInfluence(self, this);
 		}
 
 		public bool IsLeavingCell(CPos location, SubCell subCell = SubCell.Any) { return self.Location == location && ticks + 1 == info.Duration; }
