@@ -12,6 +12,13 @@ fi
 
 # Run the game
 if test -f "OpenRA"; then
+# The bundled SDL2 creates its X11 window through EGL. Under a Wayland session (WAYLAND_DISPLAY
+# set), EGL can mistake the X11 display for a Wayland one and segfault in wl_proxy_create_wrapper
+# (seen with both NVIDIA and Mesa). Tell EGL which platform it is on unless SDL was asked for Wayland.
+if [ "${SDL_VIDEODRIVER:-x11}" = "x11" ] && [ -z "${EGL_PLATFORM}" ]; then
+	export EGL_PLATFORM=x11
+fi
+
 	./OpenRA Game.Mod={MODID} Engine.LaunchPath="{BIN_DIR}/openra-{MODID}" "${JOIN_SERVER}" "$@" && rc=0 || rc=$?
 else
 	dotnet OpenRA.dll Game.Mod={MODID} Engine.LaunchPath="{BIN_DIR}/openra-{MODID}" "${JOIN_SERVER}" "$@" && rc=0 || rc=$?
