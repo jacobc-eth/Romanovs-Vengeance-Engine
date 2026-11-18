@@ -239,6 +239,15 @@ namespace OpenRA.Mods.Common.Activities
 				foreach (var notify in self.TraitsImplementing<INotifyLanding>())
 					notify.Landing(self);
 
+				// An aircraft can only occupy one landing spot. If it still holds influence from an earlier
+				// landing that some path left without TakeOff, that influence is stale: release it instead of
+				// crashing in AddInfluence (seen in AI soak games). Logged so the leaking path can be found.
+				if (aircraft.HasInfluence())
+				{
+					Log.Write("debug", $"Land: {self} still held landing influence at tick {self.World.WorldTick}; releasing it before landing at {landingCell}.");
+					aircraft.RemoveInfluence();
+				}
+
 				aircraft.AddInfluence(landingCell);
 				aircraft.EnteringCell(self);
 				landingInitiated = true;
