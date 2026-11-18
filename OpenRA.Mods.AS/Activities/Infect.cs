@@ -48,7 +48,8 @@ namespace OpenRA.Mods.AS.Activities
 		{
 			self.World.AddFrameEndTask(w =>
 			{
-				if (self.IsDead || infector.IsTraitDisabled)
+				// The host may have died (or been disposed) earlier this tick.
+				if (self.IsDead || infector.IsTraitDisabled || targetActor.IsDead || !targetActor.IsInWorld)
 					return;
 
 				if (jousting)

@@ -73,6 +73,10 @@ namespace OpenRA.Mods.AS.Activities
 				if (self.IsDead)
 					return;
 
+				// The garrison may have died or been sold earlier this tick; loading into it now would lose the unit.
+				if (enterActor.IsDead || !enterActor.IsInWorld)
+					return;
+
 				// Make sure the target hasn't changed while entering
 				// OnEnterComplete is only called if targetActor is alive
 				if (targetActor != enterActor)
