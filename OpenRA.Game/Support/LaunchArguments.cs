@@ -31,6 +31,13 @@ namespace OpenRA
 		[Desc("Automatically start playing the given map.")]
 		public string Map;
 
+		[Desc("With Launch.Map: game speed to use (default: the mod's default speed).")]
+		public string GameSpeed;
+
+		[Desc("With Launch.Map: comma-separated bot types to put in the playable slots, in order. " +
+			"The local player spectates. Intended for automated AI soak testing.")]
+		public string Bots;
+
 		public LaunchArguments(Arguments args)
 		{
 			if (args == null)

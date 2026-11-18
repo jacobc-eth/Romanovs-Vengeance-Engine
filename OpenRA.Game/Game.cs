@@ -998,17 +998,28 @@ namespace OpenRA
 			benchmark = new Benchmark(prefix);
 		}
 
-		public static void LoadMap(string launchMap)
+		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null)
 		{
-			var orders = new List<Order>
-			{
-				Order.Command("option gamespeed default"),
-				Order.Command($"state {Session.ClientState.Ready}")
-			};
-
 			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");
+
+			var orders = new List<Order>
+			{
+				Order.Command($"option gamespeed {(string.IsNullOrEmpty(gameSpeed) ? "default" : gameSpeed)}")
+			};
+
+			// Optional automated AI game: the local player spectates and bots take the playable slots.
+			if (!string.IsNullOrEmpty(bots))
+			{
+				var slots = map.Players.Players.Where(p => p.Value.Playable).Select(p => p.Key).ToList();
+				var botTypes = bots.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+				orders.Add(Order.Command("spectate"));
+				for (var i = 0; i < botTypes.Length && i < slots.Count; i++)
+					orders.Add(Order.Command($"slot_bot {slots[i]} 0 {botTypes[i]}"));
+			}
+
+			orders.Add(Order.Command($"state {Session.ClientState.Ready}"));
 
 			CreateAndStartLocalServer(map.Uid, orders);
 		}
