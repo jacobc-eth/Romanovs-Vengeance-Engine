@@ -35,20 +35,22 @@ namespace OpenRA.Mods.Common.UtilityCommands
 
 			var content = modData.Manifest.Get<ModContent>();
 			var sourceYaml = MiniYaml.Load(modData.DefaultFileSystem, content.Sources, null);
-			var match = sourceYaml
+			// Several sources can match one path (e.g. a disc-wide source and a source for one disc of a set
+			// that adds that disc's own packages), so run every match; a package is installed only once.
+			var matches = sourceYaml
 				.Select(s => (s.Key, Source: new ModContent.ModSource(s.Value)))
-				.FirstOrDefault(s => s.Source.Type?.Value == "Disc" || s.Source.Type?.Value == "Install"
-					? InstallerUtils.IsValidSourcePath(path, s.Source)
-					: false);
+				.Where(s => (s.Source.Type?.Value == "Disc" || s.Source.Type?.Value == "Install")
+					&& InstallerUtils.IsValidSourcePath(path, s.Source))
+				.ToList();
 
-			if (match.Source == null)
+			if (matches.Count == 0)
 			{
 				Console.WriteLine($"No content source of {modData.Manifest.Id} matches {path}.");
 				Environment.Exit(1);
 			}
 
-			Console.WriteLine($"Detected source '{match.Key}': {match.Source.Title}");
 			var extracted = new List<string>();
+			var installed = new HashSet<string>();
 			try
 			{
 				void RunSourceActions(MiniYamlNode node)
@@ -69,23 +71,33 @@ namespace OpenRA.Mods.Common.UtilityCommands
 					}
 				}
 
-				var before = match.Source.Install.FirstOrDefault(x => x.Key == "BeforeInstall");
-				if (before != null)
-					RunSourceActions(before);
-
-				foreach (var package in match.Source.Install.Where(x => x.Key == "ContentPackage" || x.Key.StartsWith("ContentPackage@", StringComparison.Ordinal)))
+				foreach (var match in matches)
 				{
-					var name = package.Value.NodeWithKeyOrDefault("Name")?.Value.Value;
-					if (only != null && !only.Contains(name))
+					var packages = match.Source.Install
+						.Where(x => x.Key == "ContentPackage" || x.Key.StartsWith("ContentPackage@", StringComparison.Ordinal))
+						.Select(p => (Node: p, Name: p.Value.NodeWithKeyOrDefault("Name")?.Value.Value))
+						.Where(p => (only == null || only.Contains(p.Name)) && !installed.Contains(p.Name))
+						.ToList();
+
+					if (packages.Count == 0)
 						continue;
 
-					Console.WriteLine($"Installing package '{name}'...");
-					RunSourceActions(package);
-				}
+					Console.WriteLine($"Detected source '{match.Key}': {match.Source.Title}");
+					var before = match.Source.Install.FirstOrDefault(x => x.Key == "BeforeInstall");
+					if (before != null)
+						RunSourceActions(before);
 
-				var after = match.Source.Install.FirstOrDefault(x => x.Key == "AfterInstall");
-				if (after != null)
-					RunSourceActions(after);
+					foreach (var package in packages)
+					{
+						Console.WriteLine($"Installing package '{package.Name}'...");
+						RunSourceActions(package.Node);
+						installed.Add(package.Name);
+					}
+
+					var after = match.Source.Install.FirstOrDefault(x => x.Key == "AfterInstall");
+					if (after != null)
+						RunSourceActions(after);
+				}
 			}
 			catch (Exception)
 			{
@@ -94,6 +106,9 @@ namespace OpenRA.Mods.Common.UtilityCommands
 
 				throw;
 			}
+
+			if (installed.Count == 0)
+				Console.WriteLine("No requested package is provided by the matching source(s): " + string.Join(", ", matches.Select(m => m.Key)));
 
 			foreach (var f in extracted)
 				Console.WriteLine($"  wrote {f}");
