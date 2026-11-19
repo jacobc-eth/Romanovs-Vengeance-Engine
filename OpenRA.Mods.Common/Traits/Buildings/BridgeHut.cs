@@ -109,8 +109,14 @@ namespace OpenRA.Mods.Common.Traits
 				if (!kv.Value.Valid)
 					dirtyLocations.Add(kv.Key);
 
+			// A segment being replaced (repaired, destroyed) can leave its cells empty until the replacement
+			// is added at the end of the frame: keep the stale entry and look again next tick.
 			foreach (var c in dirtyLocations)
-				segments[c] = bridgeLayer[c].TraitOrDefault<IBridgeSegment>();
+			{
+				var segment = bridgeLayer[c]?.TraitOrDefault<IBridgeSegment>();
+				if (segment != null)
+					segments[c] = segment;
+			}
 
 			if (repairStep < segmentLocations.Count && --repairDelay <= 0)
 				RepairStep();
