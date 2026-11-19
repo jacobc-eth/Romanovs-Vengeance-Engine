@@ -32,6 +32,10 @@ namespace OpenRA.Mods.Cnc.Graphics
 
 		SheetBuilder sheetBuilder;
 
+		// Builders replaced after a sheet overflow. Their sheets stay in use by already generated models until
+		// the loader is disposed, so they must be disposed with it (they used to leak a GPU texture each).
+		readonly List<SheetBuilder> overflowedSheetBuilders = [];
+
 		static SheetBuilder CreateSheetBuilder()
 		{
 			var allocated = false;
@@ -180,6 +184,7 @@ namespace OpenRA.Mods.Cnc.Graphics
 				// Sheet overflow - allocate a new sheet and try once more
 				Log.Write("debug", "Voxel sheet overflow! Generating new sheet");
 				sheetBuilder.Current.ReleaseBuffer();
+				overflowedSheetBuilders.Add(sheetBuilder);
 				sheetBuilder = CreateSheetBuilder();
 				v = GenerateSlicePlanes(l).SelectMany(x => x).ToArray();
 			}
@@ -235,6 +240,10 @@ namespace OpenRA.Mods.Cnc.Graphics
 		{
 			vertexBuffer?.Dispose();
 			sheetBuilder.Dispose();
+			foreach (var builder in overflowedSheetBuilders)
+				builder.Dispose();
+
+			overflowedSheetBuilders.Clear();
 		}
 	}
 }
