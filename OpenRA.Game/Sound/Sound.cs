@@ -255,7 +255,7 @@ namespace OpenRA
 
 			ISound Stream(ISoundFormat soundFormat) => soundEngine.Play2DStream(
 				soundFormat.GetPCMInputStream(), soundFormat.Channels, soundFormat.SampleBits, soundFormat.SampleRate,
-				looped, true, WPos.Zero, MusicVolume * m.VolumeModifier);
+				looped, true, WPos.Zero, MusicVolume * m.VolumeModifier * musicVolumeModifier);
 
 			music = LoadSound(m.Filename, Stream);
 			if (music == null)
@@ -336,9 +336,29 @@ namespace OpenRA
 			set
 			{
 				Game.Settings.Sound.MusicVolume = value;
-				if (music != null)
-					music.Volume = value;
+				UpdateMusicVolume();
 			}
+		}
+
+		float musicVolumeModifier = 1.0f;
+
+		/// <summary>Temporary music volume scale that is not saved to the settings (e.g. to duck the music
+		/// under scripted dialogue).</summary>
+		public float MusicVolumeModifier
+		{
+			get => musicVolumeModifier;
+
+			set
+			{
+				musicVolumeModifier = value;
+				UpdateMusicVolume();
+			}
+		}
+
+		void UpdateMusicVolume()
+		{
+			if (music != null)
+				music.Volume = MusicVolume * (CurrentMusic?.VolumeModifier ?? 1f) * musicVolumeModifier;
 		}
 
 		public float VideoVolume
