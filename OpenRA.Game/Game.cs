@@ -660,6 +660,9 @@ namespace OpenRA
 						world.Tick();
 
 						PerfHistory.Tick();
+
+						if (restartAfterTicks > 0)
+							TickAutomatedRestart(world);
 					}
 
 					// Wait until we have done our first world Tick before TickRendering
@@ -668,6 +671,31 @@ namespace OpenRA
 				}
 
 				benchmark?.Tick(LocalTick);
+			}
+		}
+
+		static void TickAutomatedRestart(World world)
+		{
+			if (world.WorldTick == 100)
+			{
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+				GC.Collect();
+				automatedMatchCount++;
+				var line = $"Automated match {automatedMatchCount}: managed heap {GC.GetTotalMemory(false) / 1048576} MiB, " +
+					$"working set {Environment.WorkingSet / 1048576} MiB";
+				Log.Write("perf", line);
+				Console.WriteLine(line);
+			}
+
+			if (world.WorldTick >= restartAfterTicks && !automatedRestartQueued)
+			{
+				automatedRestartQueued = true;
+				RunAfterTick(() =>
+				{
+					automatedRestartQueued = false;
+					RestartGame();
+				});
 			}
 		}
 
@@ -998,8 +1026,14 @@ namespace OpenRA
 			benchmark = new Benchmark(prefix);
 		}
 
-		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null)
+		// Dev/test option (Launch.RestartAfter): restart matches automatically and log memory per match.
+		static int restartAfterTicks;
+		static int automatedMatchCount;
+		static bool automatedRestartQueued;
+
+		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null, int restartAfter = 0)
 		{
+			restartAfterTicks = restartAfter;
 			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");

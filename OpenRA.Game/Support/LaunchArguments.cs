@@ -38,6 +38,10 @@ namespace OpenRA
 			"The local player spectates. Intended for automated AI soak testing.")]
 		public string Bots;
 
+		[Desc("With Launch.Map: restart the game after this many ticks, repeatedly, logging the managed heap " +
+			"of each match after a full GC (perf.log and stdout). Intended for finding leaks across matches.")]
+		public int RestartAfter;
+
 		public LaunchArguments(Arguments args)
 		{
 			if (args == null)
