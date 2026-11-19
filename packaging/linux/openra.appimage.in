@@ -48,8 +48,9 @@ fi
 export SDL_VIDEO_X11_WMCLASS="openra-{MODID}-{TAG}"
 # The bundled SDL2 creates its X11 window through EGL. Under a Wayland session (WAYLAND_DISPLAY
 # set), EGL can mistake the X11 display for a Wayland one and segfault in wl_proxy_create_wrapper
-# (seen with both NVIDIA and Mesa). Tell EGL which platform it is on unless SDL was asked for Wayland.
-if [ "${SDL_VIDEODRIVER:-x11}" = "x11" ] && [ -z "${EGL_PLATFORM}" ]; then
+# (seen with both NVIDIA and Mesa). Some desktops (e.g. Omarchy) also export EGL_PLATFORM=wayland
+# session-wide, which is wrong for an X11 window, so override it whenever SDL uses X11.
+if [ "${SDL_VIDEODRIVER:-x11}" = "x11" ]; then
 	export EGL_PLATFORM=x11
 fi
 
