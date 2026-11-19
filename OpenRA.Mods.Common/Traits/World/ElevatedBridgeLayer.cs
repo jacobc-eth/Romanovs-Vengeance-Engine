@@ -25,26 +25,58 @@ namespace OpenRA.Mods.Common.Traits
 		public override object Create(ActorInitializer init) { return new ElevatedBridgeLayer(init.Self, this); }
 	}
 
-	// For now this is mostly copies TerrainTunnelLayer. This will change once bridge destruction is implemented
+	// Mostly a copy of TerrainTunnelLayer. Bridge cells can be collapsed and restored at runtime by
+	// ElevatedBridgeSegment actors (destructible/repairable bridges); static bridges never change.
 	public class ElevatedBridgeLayer : ICustomMovementLayer, IWorldLoaded
 	{
 		readonly Map map;
+		readonly World world;
 		readonly CellLayer<WPos> cellCenters;
 		readonly CellLayer<byte> terrainIndices;
+		readonly CellLayer<byte> bridgeTerrainIndices;
+		readonly CellLayer<bool> collapsed;
+		readonly byte impassableIndex;
 		readonly HashSet<CPos> ends = [];
 		bool enabled;
+		bool loaded;
 
 		public ElevatedBridgeLayer(Actor self, ElevatedBridgeLayerInfo info)
 		{
+			world = self.World;
 			map = self.World.Map;
 			cellCenters = new CellLayer<WPos>(map);
 			terrainIndices = new CellLayer<byte>(map);
-			terrainIndices.Clear(map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType));
+			impassableIndex = map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType);
+			terrainIndices.Clear(impassableIndex);
+			bridgeTerrainIndices = new CellLayer<byte>(map);
+			bridgeTerrainIndices.Clear(impassableIndex);
+			collapsed = new CellLayer<bool>(map);
+		}
+
+		/// <summary>Makes a bridge cell impassable (collapsed) or passable again. Units can't enter collapsed
+		/// cells; the caller is responsible for anything already standing there.</summary>
+		public void SetCellCollapsed(CPos cell, bool value)
+		{
+			var uv = cell.ToMPos(map);
+			if (!collapsed.Contains(uv) || collapsed[uv] == value)
+				return;
+
+			collapsed[uv] = value;
+			terrainIndices[uv] = value ? impassableIndex : bridgeTerrainIndices[uv];
+
+			// Before WorldLoaded the locomotors haven't built their cost tables yet; they will read this state.
+			if (!loaded)
+				return;
+
+			var layerCell = new CPos(cell.X, cell.Y, CustomMovementLayerType.ElevatedBridge);
+			foreach (var locomotor in world.WorldActor.TraitsImplementing<Locomotor>())
+				locomotor.UpdateCustomLayerCell(layerCell);
 		}
 
 		public void WorldLoaded(World world, WorldRenderer wr)
 		{
 			var cellHeight = world.Map.CellHeightStep.Length;
+			loaded = true;
 			foreach (var tti in world.WorldActor.Info.TraitInfos<ElevatedBridgePlaceholderInfo>())
 			{
 				enabled = true;
@@ -53,7 +85,11 @@ namespace OpenRA.Mods.Common.Traits
 				foreach (var c in tti.BridgeCells())
 				{
 					var uv = c.ToMPos(map);
-					terrainIndices[uv] = terrain;
+					if (!terrainIndices.Contains(uv))
+						continue;
+
+					bridgeTerrainIndices[uv] = terrain;
+					terrainIndices[uv] = collapsed[uv] ? impassableIndex : terrain;
 
 					var pos = map.CenterOfCell(c);
 					cellCenters[uv] = pos - new WVec(0, 0, pos.Z - cellHeight * tti.Height);

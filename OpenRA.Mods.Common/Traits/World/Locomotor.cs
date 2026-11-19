@@ -427,6 +427,19 @@ namespace OpenRA.Mods.Common.Traits
 			}
 		}
 
+		/// <summary>
+		/// Re-reads the terrain of a custom movement layer cell whose terrain changed at runtime
+		/// (e.g. a collapsed or repaired elevated bridge section).
+		/// </summary>
+		public void UpdateCustomLayerCell(CPos cell)
+		{
+			if (cell.Layer == 0 || cellsCost == null || cell.Layer >= cellsCost.Length || cellsCost[cell.Layer] == null)
+				return;
+
+			UpdateCellCost(cell);
+			CellUpdated(cell);
+		}
+
 		CellCache GetCache(CPos cell)
 		{
 			if (dirtyCells.Remove(cell))
