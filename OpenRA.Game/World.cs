@@ -228,6 +228,7 @@ namespace OpenRA
 			foreach (var cmp in WorldActor.TraitsImplementing<ICreatePlayers>())
 				cmp.CreatePlayers(this, playerRandom);
 
+			Game.Sound.ResetDucking();
 			Game.Sound.SoundVolumeModifier = 1.0f;
 
 			gameInfo = new GameInformation

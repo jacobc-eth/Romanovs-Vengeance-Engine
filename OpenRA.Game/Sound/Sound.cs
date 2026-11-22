@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using OpenRA.FileSystem;
 using OpenRA.GameRules;
 using OpenRA.Primitives;
@@ -189,7 +190,7 @@ namespace OpenRA
 		{
 			StopVideo();
 			videoSource = soundEngine.AddSoundSourceFromMemory(raw, channels, sampleBits, sampleRate);
-			video = soundEngine.Play2D(videoSource, false, true, WPos.Zero, InternalSoundVolume, false);
+			video = soundEngine.Play2D(videoSource, false, true, WPos.Zero, VideoVolume, false);
 		}
 
 		public void PlayVideo()
@@ -316,7 +317,34 @@ namespace OpenRA
 			}
 		}
 
-		float InternalSoundVolume => SoundVolume * soundVolumeModifier;
+		float InternalSoundVolume => SoundVolume * soundVolumeModifier * duckModifier;
+
+		float duckModifier = 1.0f;
+
+		/// <summary>True while a video's audio (e.g. a radar movie) is playing.</summary>
+		public bool VideoPlaying => video != null && !video.Complete;
+
+		/// <summary>
+		/// Turns down every playing and future sound effect by <paramref name="modifier"/> (relative to its own
+		/// volume), except music, video and the sounds in <paramref name="except"/>. Used to make speech audible
+		/// over combat. Call with 1 to restore.
+		/// </summary>
+		public void DuckSounds(float modifier, params ISound[] except)
+		{
+			modifier = Math.Clamp(modifier, 0.01f, 1f);
+			if (modifier == duckModifier)
+				return;
+
+			var factor = modifier / duckModifier;
+			duckModifier = modifier;
+			soundEngine.ScaleSoundVolume(factor, except.Append(music).Append(video).ToArray());
+		}
+
+		/// <summary>Forgets any ducking without touching playing sounds (they are stopped between games).</summary>
+		public void ResetDucking()
+		{
+			duckModifier = 1.0f;
+		}
 
 		public float SoundVolume
 		{

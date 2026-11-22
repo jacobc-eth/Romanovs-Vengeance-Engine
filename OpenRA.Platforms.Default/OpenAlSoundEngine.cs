@@ -324,6 +324,23 @@ namespace OpenRA.Platforms.Default
 				AL10.alSourcef(s, AL10.AL_GAIN, volume);
 		}
 
+		public void ScaleSoundVolume(float factor, ISound[] except)
+		{
+			var excluded = except.Where(s => s != null).Select(s => ((OpenAlSound)s).Source).ToHashSet();
+			foreach (var key in sourcePool.Keys)
+			{
+				if (excluded.Contains(key))
+					continue;
+
+				AL10.alGetSourcei(key, AL10.AL_SOURCE_STATE, out var state);
+				if (state != AL10.AL_PLAYING && state != AL10.AL_PAUSED)
+					continue;
+
+				AL10.alGetSourcef(key, AL10.AL_GAIN, out var gain);
+				AL10.alSourcef(key, AL10.AL_GAIN, gain * factor);
+			}
+		}
+
 		public void StopSound(ISound sound)
 		{
 			((OpenAlSound)sound)?.Stop();
