@@ -26,6 +26,7 @@ namespace OpenRA.Mods.Common.Traits
 	public class CreatesShroud : AffectsShroud
 	{
 		readonly CreatesShroudInfo info;
+		readonly HashSet<Player> sourcePlayers = [];
 		IEnumerable<int> rangeModifiers;
 
 		public CreatesShroud(CreatesShroudInfo info)
@@ -46,15 +47,21 @@ namespace OpenRA.Mods.Common.Traits
 			if (!info.ValidRelationships.HasRelationship(self.Owner.RelationshipWith(p)))
 				return;
 
+			// Re-adding replaces the player's previous source from this trait (see RemoveCellsFromPlayerShroud).
+			if (!sourcePlayers.Add(p))
+				p.Shroud.RemoveSource(this);
+
 			p.Shroud.AddSource(this, Shroud.SourceType.Shroud, uv);
 		}
 
 		protected override void RemoveCellsFromPlayerShroud(Actor self, Player p)
 		{
-			if (!info.ValidRelationships.HasRelationship(self.Owner.RelationshipWith(p)))
-				return;
-
-			p.Shroud.RemoveSource(this);
+			// Remove the sources this trait actually added, not the ones the *current* relationships would add:
+			// relationships can change while the actor is in the world (e.g. a mind-controlled unit handed to
+			// Creeps when its original owner lost), which left stale sources and crashed with
+			// "Attempting to add duplicate shroud source" on the next owner change.
+			if (sourcePlayers.Remove(p))
+				p.Shroud.RemoveSource(this);
 		}
 
 		public override WDist Range

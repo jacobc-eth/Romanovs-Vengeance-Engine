@@ -41,6 +41,10 @@ namespace OpenRA.Mods.AS.Traits
 
 		protected override void AddCellsToPlayerShroud(Actor self, Player p, PPos[] uv)
 		{
+			// Tracked like RevealsShroud so RemoveCellsFromPlayerShroud removes exactly what was added.
+			if (!sourcePlayers.Add(p))
+				p.Shroud.RemoveSource(this);
+
 			p.Shroud.AddSource(this, rstiotype, uv);
 		}
 

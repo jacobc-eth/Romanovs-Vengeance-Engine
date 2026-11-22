@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -28,6 +29,7 @@ namespace OpenRA.Mods.Common.Traits
 	public class RevealsMap : ConditionalTrait<RevealsMapInfo>, INotifyKilled, INotifyActorDisposing, INotifyOwnerChanged
 	{
 		readonly Shroud.SourceType type;
+		readonly HashSet<Player> sourcePlayers = [];
 
 		public RevealsMap(RevealsMapInfo info)
 			: base(info)
@@ -41,15 +43,21 @@ namespace OpenRA.Mods.Common.Traits
 			if (!Info.ValidRelationships.HasRelationship(self.Owner.RelationshipWith(p)))
 				return;
 
+			// Re-adding replaces the player's previous source from this trait (see RemoveCellsFromPlayerShroud).
+			if (!sourcePlayers.Add(p))
+				p.Shroud.RemoveSource(this);
+
 			p.Shroud.AddSource(this, type, uv);
 		}
 
 		protected void RemoveCellsFromPlayerShroud(Actor self, Player p)
 		{
-			if (!Info.ValidRelationships.HasRelationship(self.Owner.RelationshipWith(p)))
-				return;
-
-			p.Shroud.RemoveSource(this);
+			// Remove the sources this trait actually added, not the ones the *current* relationships would add:
+			// relationships can change while the actor is in the world (e.g. a mind-controlled unit handed to
+			// Creeps when its original owner lost), which left stale sources and crashed with
+			// "Attempting to add duplicate shroud source" on the next owner change.
+			if (sourcePlayers.Remove(p))
+				p.Shroud.RemoveSource(this);
 		}
 
 		protected PPos[] ProjectedCells(Actor self)
