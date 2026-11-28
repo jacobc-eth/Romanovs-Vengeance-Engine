@@ -34,6 +34,11 @@ namespace OpenRA.Mods.Common.Traits
 
 		[Desc("Automatically played when the player loses the mission.")]
 		public readonly string LossVideo;
+
+		[Desc("Mission started automatically after this one is won (single player): the map's folder name or UID.",
+			"After the win video, the next mission's StartVideo plays and the mission starts with the same lobby options.",
+			"Leave empty to return to the menu.")]
+		public readonly string NextMission;
 	}
 
 	public class MissionData { }

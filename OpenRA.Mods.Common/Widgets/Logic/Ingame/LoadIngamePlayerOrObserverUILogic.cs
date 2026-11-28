@@ -9,14 +9,20 @@
  */
 #endregion
 
+using System;
+using System.IO;
+using System.Linq;
 using OpenRA.Mods.Common.Scripting;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Network;
 using OpenRA.Widgets;
 
 namespace OpenRA.Mods.Common.Widgets.Logic
 {
 	public class LoadIngamePlayerOrObserverUILogic : ChromeLogic
 	{
+		const int NextMissionDelay = 3000;
+
 		bool loadingObserverWidgets = false;
 
 		[ObjectCreator.UseCtor]
@@ -67,7 +73,24 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 					var missionData = world.WorldActor.Info.TraitInfoOrDefault<MissionDataInfo>();
 					if (missionData != null && !(scriptContext != null && scriptContext.FatalErrorOccurred))
 					{
-						var video = world.LocalPlayer.WinState == WinState.Won ? missionData.WinVideo : missionData.LossVideo;
+						var won = world.LocalPlayer.WinState == WinState.Won;
+						var next = won ? FindNextMission(world, missionData.NextMission) : null;
+						if (next != null)
+						{
+							// Campaign: win video, then the next mission's intro, then start it, like the original.
+							var nextData = next.WorldActorInfo?.TraitInfoOrDefault<MissionDataInfo>();
+							void Start() => StartNextMission(world, next);
+							void Intro() => PlayVideo(world, nextData?.StartVideo, Start);
+							// A short pause first so "Mission accomplished" is heard; skipped if the player leaves.
+							Game.RunAfterDelay(NextMissionDelay, () =>
+							{
+								if (Game.IsCurrentWorld(world))
+									PlayVideo(world, missionData.WinVideo, Intro);
+							});
+							return;
+						}
+
+						var video = won ? missionData.WinVideo : missionData.LossVideo;
 						if (!string.IsNullOrEmpty(video))
 							Media.PlayFMVFullscreen(world, video, () => { });
 					}
@@ -77,6 +100,41 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 				if (optionsButton != null)
 					Sync.RunUnsynced(world, optionsButton.OnClick);
 			};
+		}
+
+		static void PlayVideo(World world, string video, Action then)
+		{
+			if (string.IsNullOrEmpty(video) || !Game.ModData.DefaultFileSystem.Exists(video))
+				then();
+			else
+				Media.PlayFMVFullscreen(world, video, then);
+		}
+
+		/// <summary>The available map for a NextMission value (folder name or UID), single player only.</summary>
+		static MapPreview FindNextMission(World world, string next)
+		{
+			if (string.IsNullOrEmpty(next) || world.LobbyInfo.NonBotClients.Count() != 1 || world.IsReplay)
+				return null;
+
+			return Game.ModData.MapCache.FirstOrDefault(m => m.Status == MapStatus.Available && m.Visibility.HasFlag(MapVisibility.MissionSelector)
+				&& (m.Uid == next || (m.Path != null && Path.GetFileName(m.Path.TrimEnd('/', '\\')) == next)));
+		}
+
+		static void StartNextMission(World world, MapPreview next)
+		{
+			// Carry over the options the player chose (e.g. difficulty) where the next mission has them.
+			var orders = world.LobbyInfo.GlobalSettings.LobbyOptions
+				.Where(o => !o.Value.IsLocked)
+				.Select(o => Order.Command($"option {o.Key} {o.Value.Value}"))
+				.Append(Order.Command($"state {Session.ClientState.Ready}"))
+				.ToList();
+
+			Game.RunAfterTick(() =>
+			{
+				Game.Disconnect();
+				Ui.ResetAll();
+				Game.CreateAndStartLocalServer(next.Uid, orders);
+			});
 		}
 	}
 }
