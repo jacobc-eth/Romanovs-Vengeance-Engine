@@ -40,20 +40,28 @@ namespace OpenRA.Mods.Common.Effects
 			move = actor.TraitOrDefault<IMove>();
 		}
 
+		bool spawned;
+
 		public void Tick(World world)
 		{
-			if (remainingDelay-- > 0)
+			if (spawned || remainingDelay-- > 0)
 				return;
 
-			world.Add(actor);
-			if (move != null)
-				for (var j = 0; j < pathAfterSpawn.Length; j++)
-					actor.QueueActivity(move.MoveTo(pathAfterSpawn[j], 2));
+			spawned = true;
 
-			if (activityAtDestination != null)
-				actor.QueueActivity(activityAtDestination);
+			// Add the actor at frame end: this runs while World.Tick enumerates the effects, and the actor's
+			// added-to-world handlers (traits, Lua OnAddedToWorld triggers) may add effects of their own.
+			world.AddFrameEndTask(w =>
+			{
+				w.Remove(this);
+				w.Add(actor);
+				if (move != null)
+					for (var j = 0; j < pathAfterSpawn.Length; j++)
+						actor.QueueActivity(move.MoveTo(pathAfterSpawn[j], 2));
 
-			world.AddFrameEndTask(w => w.Remove(this));
+				if (activityAtDestination != null)
+					actor.QueueActivity(activityAtDestination);
+			});
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr) { return SpriteRenderable.None; }

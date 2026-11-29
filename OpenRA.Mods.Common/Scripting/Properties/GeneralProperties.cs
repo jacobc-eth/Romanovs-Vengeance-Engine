@@ -77,7 +77,8 @@ namespace OpenRA.Mods.Common.Scripting
 		public void Flash(Color color, int count = 2, int interval = 2, int delay = 0)
 		{
 			// TODO: We can't use floats with Lua, so use the default 0.5f here
-			Self.World.Add(new FlashTarget(Self, color, 0.5f, count, interval, delay));
+			// Frame end: Lua can run while the world enumerates its effects (e.g. from an added-to-world trigger).
+			Self.World.AddFrameEndTask(w => w.Add(new FlashTarget(Self, color, 0.5f, count, interval, delay)));
 		}
 
 		[Desc("The effective (displayed) owner of the actor. " +
