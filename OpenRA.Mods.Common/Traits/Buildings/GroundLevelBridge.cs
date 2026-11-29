@@ -77,7 +77,19 @@ namespace OpenRA.Mods.Common.Traits
 
 			var terrainIndex = self.World.Map.Rules.TerrainInfo.GetTerrainIndex(Info.TerrainType);
 			UpdateTerrain(self, terrainIndex);
-			KillInvalidActorsInFootprint(self);
+
+			// Bridges placed while the map loads are added before the locomotors initialise their cell costs
+			// (crashed in Locomotor.MovementCostForCell), and the map's own actors on them are meant to be there.
+			if (self.World.WorldTick == 0)
+			{
+				self.World.AddFrameEndTask(_ =>
+				{
+					if (self.IsInWorld)
+						KillInvalidActorsInFootprint(self);
+				});
+			}
+			else
+				KillInvalidActorsInFootprint(self);
 		}
 
 		void INotifyRemovedFromWorld.RemovedFromWorld(Actor self)
