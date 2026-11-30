@@ -501,11 +501,17 @@ namespace OpenRA.Mods.Common.Traits
 
 			addActorPosition.Clear();
 
-			foreach (var t in cellTriggers)
-				t.Value.Tick(this);
+			// Trigger callbacks (e.g. Lua) may add or remove triggers: iterate over a snapshot and skip
+			// triggers removed by an earlier callback this tick.
+			if (cellTriggers.Count > 0)
+				foreach (var kv in cellTriggers.ToArray())
+					if (cellTriggers.ContainsKey(kv.Key))
+						kv.Value.Tick(this);
 
-			foreach (var t in proximityTriggers)
-				t.Value.Tick(this);
+			if (proximityTriggers.Count > 0)
+				foreach (var kv in proximityTriggers.ToArray())
+					if (proximityTriggers.ContainsKey(kv.Key))
+						kv.Value.Tick(this);
 		}
 
 		public int AddCellTrigger(CPos[] cells, Action<Actor> onEntry, Action<Actor> onExit)
