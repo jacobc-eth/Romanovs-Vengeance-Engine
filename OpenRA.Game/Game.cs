@@ -1034,7 +1034,9 @@ namespace OpenRA
 		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null, int restartAfter = 0)
 		{
 			restartAfterTicks = restartAfter;
-			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
+			// Only available maps: a map folder rebuilt at startup leaves its old (invalidated) preview behind.
+			var map = ModData.MapCache.Where(m => m.Status == MapStatus.Available)
+				.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");
 
