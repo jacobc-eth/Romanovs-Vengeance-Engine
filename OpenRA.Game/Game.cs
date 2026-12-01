@@ -1031,7 +1031,7 @@ namespace OpenRA
 		static int automatedMatchCount;
 		static bool automatedRestartQueued;
 
-		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null, int restartAfter = 0)
+		public static void LoadMap(string launchMap, string gameSpeed = null, string bots = null, int restartAfter = 0, string options = null)
 		{
 			restartAfterTicks = restartAfter;
 			// Only available maps: a map folder rebuilt at startup leaves its old (invalidated) preview behind.
@@ -1044,6 +1044,13 @@ namespace OpenRA
 			{
 				Order.Command($"option gamespeed {(string.IsNullOrEmpty(gameSpeed) ? "default" : gameSpeed)}")
 			};
+
+			foreach (var option in (options ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+			{
+				var kv = option.Split('=', 2);
+				if (kv.Length == 2)
+					orders.Add(Order.Command($"option {kv[0].Trim()} {kv[1].Trim()}"));
+			}
 
 			// Optional automated AI game: the local player spectates and bots take the playable slots.
 			if (!string.IsNullOrEmpty(bots))

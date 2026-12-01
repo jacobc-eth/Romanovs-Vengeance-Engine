@@ -42,6 +42,9 @@ namespace OpenRA
 			"of each match after a full GC (perf.log and stdout). Intended for finding leaks across matches.")]
 		public int RestartAfter;
 
+		[Desc("With Launch.Map: comma-separated lobby options to set, as id=value (e.g. ruleset=classic-ra2).")]
+		public string Options;
+
 		public LaunchArguments(Arguments args)
 		{
 			if (args == null)
