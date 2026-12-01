@@ -27,6 +27,9 @@ namespace OpenRA.Mods.Common.Widgets
 		public bool DrawOverlay = true;
 		public bool Skippable = true;
 
+		[Desc("Multiplies the video volume setting for this player (capped at full volume).")]
+		public float VolumeModifier = 1f;
+
 		public bool Paused => !playTime.IsRunning;
 		public IVideo Video { get; private set; } = null;
 
@@ -263,7 +266,7 @@ namespace OpenRA.Mods.Common.Widgets
 
 			onComplete = after;
 			if (playTime.ElapsedTicks == 0 && Video.HasAudio)
-				Game.Sound.PlayVideo(Video.AudioData, Video.AudioChannels, Video.SampleBits, Video.SampleRate);
+				Game.Sound.PlayVideo(Video.AudioData, Video.AudioChannels, Video.SampleBits, Video.SampleRate, VolumeModifier);
 			else
 				Game.Sound.PlayVideo();
 

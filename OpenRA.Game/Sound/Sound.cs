@@ -186,11 +186,41 @@ namespace OpenRA
 				false, true, WPos.Zero, volume);
 		}
 
-		public void PlayVideo(byte[] raw, int channels, int sampleBits, int sampleRate)
+		float videoVolumeModifier = 1f;
+
+		/// <param name="volumeModifier">Scales the video volume setting for this video (the result is capped at full
+		/// volume), e.g. for small in-game radar movies whose speech must carry over the game.</param>
+		public void PlayVideo(byte[] raw, int channels, int sampleBits, int sampleRate, float volumeModifier = 1f)
 		{
 			StopVideo();
+
+			// OpenAL pans mono sources to the centre at -3 dB per channel, while stereo sources play unattenuated:
+			// mono movie audio (RA2's radar movies) came out several dB quieter than stereo movies of the same
+			// loudness. Duplicate mono audio into both channels.
+			if (channels == 1)
+			{
+				raw = MonoToStereo(raw, sampleBits / 8);
+				channels = 2;
+			}
+
+			videoVolumeModifier = volumeModifier;
 			videoSource = soundEngine.AddSoundSourceFromMemory(raw, channels, sampleBits, sampleRate);
-			video = soundEngine.Play2D(videoSource, false, true, WPos.Zero, VideoVolume, false);
+			video = soundEngine.Play2D(videoSource, false, true, WPos.Zero, EffectiveVideoVolume, false);
+		}
+
+		float EffectiveVideoVolume => Math.Min(1f, VideoVolume * videoVolumeModifier);
+
+		static byte[] MonoToStereo(byte[] mono, int bytesPerSample)
+		{
+			var stereo = new byte[mono.Length * 2];
+			for (int i = 0, o = 0; i + bytesPerSample <= mono.Length; i += bytesPerSample)
+			{
+				Buffer.BlockCopy(mono, i, stereo, o, bytesPerSample);
+				Buffer.BlockCopy(mono, i, stereo, o + bytesPerSample, bytesPerSample);
+				o += 2 * bytesPerSample;
+			}
+
+			return stereo;
 		}
 
 		public void PlayVideo()
@@ -397,7 +427,7 @@ namespace OpenRA
 			{
 				Game.Settings.Sound.VideoVolume = value;
 				if (video != null)
-					video.Volume = value;
+					video.Volume = EffectiveVideoVolume;
 			}
 		}
 
