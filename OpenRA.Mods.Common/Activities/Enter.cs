@@ -32,6 +32,12 @@ namespace OpenRA.Mods.Common.Activities
 		bool useLastVisibleTarget;
 		EnterState lastState = EnterState.Approaching;
 
+		// Give up after this many approach attempts that ended where they started: the target is unreachable
+		// (e.g. walled in). Without this the actor retried forever and looked stuck to the player.
+		const int MaxFailedApproaches = 8;
+		int failedApproaches;
+		CPos? lastApproachStart;
+
 		protected Enter(Actor self, in Target target, Color? targetLineColor = null)
 		{
 			ActivityType = ActivityType.Move;
@@ -103,6 +109,16 @@ namespace OpenRA.Mods.Common.Activities
 					// We are not next to the target - lets fix that
 					if (target.Type != TargetType.Invalid && !move.CanEnterTargetNow(self, target))
 					{
+						if (lastApproachStart == self.Location)
+						{
+							if (++failedApproaches >= MaxFailedApproaches)
+								return true;
+						}
+						else
+							failedApproaches = 0;
+
+						lastApproachStart = self.Location;
+
 						// Target lines are managed by this trait, so we do not pass targetLineColor
 						moveCooldownHelper.NotifyMoveQueued();
 						var initialTargetPosition = (useLastVisibleTarget ? lastVisibleTarget : target).CenterPosition;
