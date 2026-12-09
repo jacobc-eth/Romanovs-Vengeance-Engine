@@ -58,6 +58,12 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		[FluentReference]
 		const string ManualInstall = "button-manual-install";
 
+		[FluentReference]
+		const string Back = "button-back";
+
+		[FluentReference]
+		const string Play = "button-mod-content-play";
+
 		readonly ModContent content;
 		readonly ScrollPanelWidget scrollPanel;
 		readonly Widget template;
@@ -66,6 +72,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		readonly Dictionary<string, ModContent.ModDownload> downloads = [];
 
 		bool sourceAvailable;
+		bool requiredInstalled;
 
 		[ObjectCreator.UseCtor]
 		public ModContentInstallerLogic(ModData modData, Widget widget, ModContent content, Action onCancel)
@@ -105,6 +112,11 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			var backButton = panel.Get<ButtonWidget>("BACK_BUTTON");
 			backButton.Bounds.Y += headerHeight;
 			backButton.OnClick = () => { Ui.CloseWindow(); onCancel(); };
+
+			// Once the required content is there, the way out starts the game: say so.
+			var back = FluentProvider.GetMessage(Back);
+			var play = FluentProvider.GetMessage(Play);
+			backButton.GetText = () => requiredInstalled ? play : back;
 
 			PopulateContentList();
 			Game.RunAfterTick(Ui.ResetTooltips);
@@ -166,6 +178,7 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			}
 
 			sourceAvailable = content.Packages.Values.Any(p => p.Sources.Length > 0 && !p.IsInstalled());
+			requiredInstalled = content.Packages.Values.Where(p => p.Required).All(p => p.IsInstalled());
 		}
 	}
 }

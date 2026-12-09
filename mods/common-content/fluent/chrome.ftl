@@ -10,3 +10,4 @@ button-package-download-panel-retry = Retry
 label-content-prompt-panel-title = Install Content
 button-content-prompt-panel-advanced = Advanced Install
 button-content-prompt-panel-quick = Quick Install
+button-mod-content-play = Play

@@ -182,7 +182,8 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 							.Where(p => p.Sources.Contains(kv.Key) && !p.IsInstalled())
 							.ToArray();
 
-						selectedPackages = availablePackages.ToDictionary(x => x.Identifier, y => y.Required);
+						// Everything the source has is selected: optional packages are what most players want (music, campaigns).
+						selectedPackages = availablePackages.ToDictionary(x => x.Identifier, _ => true);
 
 						// Ignore source if content is already installed
 						if (availablePackages.Length != 0)

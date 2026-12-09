@@ -50,7 +50,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 			{
 				Ui.OpenWindow("CONTENT_PANEL", new WidgetArgs
 				{
-					{ "onCancel", CheckRequiredContentInstalled },
+					{
+						"onCancel", () =>
+						{
+							// Leaving the content manager with everything required installed (its button says Play): start.
+							CheckRequiredContentInstalled();
+							if (requiredContentInstalled)
+								continueLoading();
+						}
+					},
 					{ "content", content },
 				});
 			};
