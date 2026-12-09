@@ -44,6 +44,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 			var only = args.Length > 2 ? args[2].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet() : null;
 
 			var content = modData.Manifest.Get<ModContent>();
+			ModContent.ModPackage Package(string identifier) => content.Packages.Values.FirstOrDefault(p => p.Identifier == identifier);
 			var sourceYaml = MiniYaml.Load(modData.DefaultFileSystem, content.Sources, null);
 			var sources = sourceYaml.Select(s => (s.Key, Source: new ModContent.ModSource(s.Value))).ToList();
 
@@ -116,7 +117,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 						.Where(x => x.Key == "ContentPackage" || x.Key.StartsWith("ContentPackage@", StringComparison.Ordinal))
 						.Select(p => (Node: p, Name: p.Value.NodeWithKeyOrDefault("Name")?.Value.Value))
 						.Where(p => (only == null || only.Contains(p.Name)) && !installed.Contains(p.Name)
-							&& !(content.Packages.TryGetValue(p.Name, out var cp) && cp.IsInstalled()))
+							&& Package(p.Name)?.IsInstalled() != true)
 						.ToList();
 
 					if (packages.Count == 0)
@@ -129,7 +130,8 @@ namespace OpenRA.Mods.Common.UtilityCommands
 					foreach (var package in packages)
 					{
 						RunSourceActions(package.Node);
-						if (!content.Packages.TryGetValue(package.Name, out var cp) || cp.IsInstalled())
+						// Optional files may be skipped (CopyIfPresent): report only what is really there now.
+						if (Package(package.Name)?.IsInstalled() != false)
 						{
 							Console.WriteLine($"Installed {package.Name} from {match.Key}");
 							installed.Add(package.Name);
